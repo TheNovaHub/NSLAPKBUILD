@@ -1,0 +1,83 @@
+name: NSL Generated App - Build APK
+
+# Triggered by nsl.build.ci.GitHubCiClient.triggerWorkflowDispatch() after it
+# pushes a generated Android project (produced by nsl.build.NSLProjectGenerator
+# from NSL source) to a fresh branch. `project_dir` is the path, relative to
+# this repo's root, that the project was committed under on that branch.
+#
+# This workflow deliberately runs `gradle wrapper` itself before invoking
+# `./gradlew`: NSLProjectGenerator writes gradlew / gradlew.bat /
+# gradle-wrapper.properties, but NOT gradle-wrapper.jar, since that is a
+# compiled binary a text-generation pipeline cannot author (see
+# NSLProjectGenerator.writeGradleWrapperFiles and NSLBuildManager's doc
+# comment). A CI runner has a real, network-connected Gradle installation
+# available via gradle/actions/setup-gradle, so it can provision that missing
+# jar itself — this is the one piece of the pipeline that genuinely requires
+# an external build environment rather than the compiler app itself.
+
+"on":
+  workflow_dispatch:
+    inputs:
+      project_dir:
+        description: "Path to the generated Android project, relative to the repo root (e.g. generated-projects/myapp)"
+        required: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Generate gradle-wrapper.jar
+        # NSLProjectGenerator does not (cannot) commit this binary file --
+        # see the top-of-file comment. This provisions the real one.
+        working-directory: ${{ github.event.inputs.project_dir }}
+        run: gradle wrapper --gradle-version 8.13
+
+      - name: Make gradlew executable
+        working-directory: ${{ github.event.inputs.project_dir }}
+        run: chmod +x ./gradlew
+
+      - name: Build debug APK
+        working-directory: ${{ github.event.inputs.project_dir }}
+        run: ./gradlew assembleDebug --stacktrace --no-daemon
+
+      - name: Locate APK
+        id: locate
+        working-directory: ${{ github.event.inputs.project_dir }}
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::No .apk found under app/build/outputs/apk/debug"
+            exit 1
+          fi
+          if [ ! -s "$APK_PATH" ]; then
+            echo "::error::APK file exists but is empty: $APK_PATH"
+            exit 1
+          fi
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsl-app-debug-apk
+          path: ${{ github.event.inputs.project_dir }}/${{ steps.locate.outputs.apk_path }}
+          if-no-files-found: error
+          retention-days: 14
