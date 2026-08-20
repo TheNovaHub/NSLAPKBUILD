@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+# Standard Gradle wrapper launcher. Requires
+# gradle/wrapper/gradle-wrapper.jar, which this generator does
+# not bundle -- see NSLProjectGenerator.writeGradleWrapperFiles.
+DIR="$(cd "$(dirname "$0")" && pwd)"
+exec java -jar "$DIR/gradle/wrapper/gradle-wrapper.jar" "$@"
