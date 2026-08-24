@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+         parent MUST be an AppCompat theme, not a platform
+         "android:Theme.*" one: NSLProjectGenerator's generated
+         MainActivity extends androidx.appcompat.app.AppCompatActivity
+         (see generatedActivitySource), and AppCompatActivity.
+         setContentView() throws
+         "IllegalStateException: You need to use a Theme.AppCompat
+         theme (or descendant) with this activity." at runtime if
+         the resolved theme isn't one; androidx.appcompat:appcompat
+         is already a dependency (see writeAppGradleFile), this
+         theme just needs to actually be one of its themes.
+    -->
+    <style name="NslGeneratedTheme" parent="Theme.AppCompat.Light.NoActionBar" />
+</resources>
